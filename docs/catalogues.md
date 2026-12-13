@@ -37,11 +37,57 @@ An optional `Targets` block carries per-target settings for a catalogue. The onl
 }
 ```
 
+An optional `Normalization` block controls how a source's raw address values are
+recovered before they are checked against the blockable address model. A source
+can publish blocking patterns that are not directly representable, such as a
+trailing port (`host.example.com:*`) or a wildcard inside a label
+(`agents*-cloud.acronis.com`). Recoveries that keep the source's meaning are
+always applied; a recovery that widens the block to a broader wildcard parent
+must be opted in:
+
+```powershell
+Normalization = @{
+    RecoverDerivedWildcards = $true
+}
+```
+
+`RecoverDerivedWildcards` recovers an address whose wildcard sits inside a label
+as a wildcard subdomain of the labels that follow it
+(`agents*-cloud.acronis.com` becomes `*.acronis.com`). It is off by default
+because it blocks a parent domain the source did not name. Recovered addresses
+retain their source value and are reported as `[recovered from: <value>]`.
+
+Derived recovery refuses a parent on a known shared-hosting suffix, such as
+`amazonaws.com`, `cloudfront.net`, `azurewebsites.net`,
+`blob.core.windows.net`, `r2.cloudflarestorage.com`, `github.io`, `pages.dev`,
+or `workers.dev`. Those zones host unrelated tenants, so widening to the parent
+would block every tenant rather than the one the source named. Such rows stay
+unrepresentable and are skipped. For example, the LOTTunnels rows
+`ssm.*.amazonaws.com`, `ssmmessages.*.amazonaws.com`, and
+`ec2messages.*.amazonaws.com` would derive `*.amazonaws.com`; they are left
+unrepresentable instead.
+
 Built-in adapters:
 
 | Adapter | Source format |
 | --- | --- |
 | `LolRmmCsv` | [lolrmm.io](https://lolrmm.io) RMM domains CSV (`URI`, `RMM_Tool` columns) |
+| `LotTunnelsCsv` | [LOTTunnels](https://lottunnels.github.io) domains CSV (`domain`, `name` columns) |
+
+The repository includes enabled catalogue declarations for both built-in
+sources. Both approve CNI broadening and derived-wildcard recovery, because each
+source wildcards whole tool domains and a wildcard is the only form CNI accepts.
+The LOTTunnels source includes entries using wildcard patterns that are not
+directly representable: recoverable patterns are normalized, and any entry that
+still cannot be represented is reported as unrepresentable and skipped.
+
+`exceptions/shared-hosting.exception.psd1` withholds the keys that a derived
+recovery would otherwise widen to a shared-hosting zone. It is defense in depth:
+normalization already refuses those derivations, and the declaration also
+suppresses an explicit source entry that names the shared-hosting key. This
+covers the LolRMM row `pdqinstallers.*.r2.cloudflarestorage.com`, which names
+one Cloudflare R2 bucket, and the LOTTunnels AWS SSM rows, which would otherwise
+widen to all of AWS.
 
 ## Snapshots and failures
 

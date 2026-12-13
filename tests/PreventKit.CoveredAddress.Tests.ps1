@@ -158,6 +158,25 @@ agents*-cloud.acronis.com,Acronis
         }
     }
 
+    It 'derives a wildcard parent only when RecoverDerivedWildcards is supplied' {
+        InModuleScope PreventKit {
+            $content = @'
+URI,RMM_Tool
+*.anydesk.com,AnyDesk
+agents*-cloud.acronis.com,Acronis
+'@
+
+            $default = ConvertFrom-LolRmmCsv -Content $content -Scope 'lolrmm'
+            @($default.Unrepresentable).Count | Should -Be 1
+            @($default.BlockableAddresses | Where-Object { $_.Value -eq '*.acronis.com' }).Count | Should -Be 0
+
+            $derived = ConvertFrom-LolRmmCsv -Content $content -Scope 'lolrmm' -RecoverDerivedWildcards
+            @($derived.Unrepresentable).Count | Should -Be 0
+            $recovered = $derived.BlockableAddresses | Where-Object { $_.Value -eq '*.acronis.com' }
+            $recovered.NormalizedFrom | Should -Be 'agents*-cloud.acronis.com'
+        }
+    }
+
     It 'does not warn for a covered address, only for genuinely unrepresentable ones' {
         InModuleScope PreventKit {
             $content = @'
@@ -172,6 +191,68 @@ upload_data.qq.com,QQ
 
             $warnings | Where-Object { $_ -match 'relay-' } | Should -BeNullOrEmpty
             $warnings | Where-Object { $_ -match 'upload_data.qq.com' } | Should -Not -BeNullOrEmpty
+        }
+    }
+}
+
+Describe 'PreventKit LOTTunnels source adapter' {
+
+    It 'maps domain and name columns into services and blockable addresses' {
+        InModuleScope PreventKit {
+            $content = @'
+domain,name
+"*.example.net","Tunnel"
+"relay.example.net","Tunnel"
+"api.example.org","Another Tunnel"
+'@
+
+            $parsed = ConvertFrom-LotTunnelsCsv -Content $content -Scope 'lottunnels'
+
+            @($parsed.Services).Count | Should -Be 2
+            @($parsed.BlockableAddresses).Count | Should -Be 3
+
+            $wildcard = $parsed.BlockableAddresses | Where-Object { $_.Value -eq '*.example.net' }
+            $wildcard.Type | Should -Be 'Domain'
+            $wildcard.ServiceId | Should -Be 'lottunnels/Tunnel'
+
+            $otherService = $parsed.Services | Where-Object { $_.Name -eq 'Another Tunnel' }
+            $otherService.Id | Should -Be 'lottunnels/Another Tunnel'
+        }
+    }
+
+    It 'refuses to widen a shared-hosting row to the whole zone' {
+        InModuleScope PreventKit {
+            $content = @'
+domain,name
+"ssm.*.amazonaws.com","AWS SSM Session Manager"
+"*.*.sharedwithexpose.com","Shared with Expose"
+'@
+
+            $parsed = ConvertFrom-LotTunnelsCsv -Content $content -Scope 'lottunnels' -RecoverDerivedWildcards
+
+            @($parsed.BlockableAddresses | Where-Object { $_.Value -eq '*.amazonaws.com' }).Count | Should -Be 0
+            @($parsed.BlockableAddresses | Where-Object { $_.Value -eq '*.sharedwithexpose.com' }).Count | Should -Be 1
+            @($parsed.Unrepresentable | Where-Object { $_.Value -eq 'ssm.*.amazonaws.com' }).Count | Should -Be 1
+        }
+    }
+
+    It 'registers the built-in adapter and recovers a leading-wildcard pattern' {
+        InModuleScope PreventKit {
+            $adapter = Get-CatalogueAdapter -Name 'LotTunnelsCsv'
+            $adapter | Should -Not -BeNullOrEmpty
+
+            $content = @'
+domain,name
+"*.example.net","Tunnel"
+"relay-[a-f0-9]{8}.example.net:443","Tunnel"
+"*pitunnel.com","PiTunnel"
+'@
+
+            $parsed = & $adapter.ParseScript -Content $content -Scope 'lottunnels'
+
+            @($parsed.Covered | Where-Object { $_.Value -eq 'relay-[a-f0-9]{8}.example.net:443' }).Count | Should -Be 1
+            @($parsed.BlockableAddresses | Where-Object { $_.Value -eq '*.pitunnel.com' }).Count | Should -Be 1
+            @($parsed.Unrepresentable).Count | Should -Be 0
         }
     }
 }
