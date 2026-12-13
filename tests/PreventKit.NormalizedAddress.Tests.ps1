@@ -54,6 +54,13 @@ Describe 'PreventKit normalized blockable address' {
         }
     }
 
+    It 'refuses a derived wildcard parent on a shared-hosting suffix' {
+        InModuleScope PreventKit {
+            Get-NormalizedBlockableAddress -Value 'ssm.*.amazonaws.com' -RecoverDerivedWildcards                    | Should -Be 'ssm.*.amazonaws.com'
+            Get-NormalizedBlockableAddress -Value 'pdqinstallers.*.r2.cloudflarestorage.com' -RecoverDerivedWildcards | Should -Be 'pdqinstallers.*.r2.cloudflarestorage.com'
+        }
+    }
+
     It 'leaves genuinely unrecoverable values unchanged' {
         InModuleScope PreventKit {
             Get-NormalizedBlockableAddress -Value 'upload_data.qq.com'                            | Should -Be 'upload_data.qq.com'

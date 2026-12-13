@@ -57,6 +57,16 @@ as a wildcard subdomain of the labels that follow it
 because it blocks a parent domain the source did not name. Recovered addresses
 retain their source value and are reported as `[recovered from: <value>]`.
 
+Derived recovery refuses a parent on a known shared-hosting suffix, such as
+`amazonaws.com`, `cloudfront.net`, `azurewebsites.net`,
+`blob.core.windows.net`, `r2.cloudflarestorage.com`, `github.io`, `pages.dev`,
+or `workers.dev`. Those zones host unrelated tenants, so widening to the parent
+would block every tenant rather than the one the source named. Such rows stay
+unrepresentable and are skipped. For example, the LOTTunnels rows
+`ssm.*.amazonaws.com`, `ssmmessages.*.amazonaws.com`, and
+`ec2messages.*.amazonaws.com` would derive `*.amazonaws.com`; they are left
+unrepresentable instead.
+
 Built-in adapters:
 
 | Adapter | Source format |
@@ -71,10 +81,13 @@ The LOTTunnels source includes entries using wildcard patterns that are not
 directly representable: recoverable patterns are normalized, and any entry that
 still cannot be represented is reported as unrepresentable and skipped.
 
-One recovered entry is withheld. Derived wildcard recovery would turn the LolRMM
-row `pdqinstallers.*.r2.cloudflarestorage.com` into `*.r2.cloudflarestorage.com`,
-blocking every Cloudflare R2 bucket instead of the single bucket the source
-names. `exceptions/shared-hosting.exception.psd1` suppresses that key.
+`exceptions/shared-hosting.exception.psd1` withholds the keys that a derived
+recovery would otherwise widen to a shared-hosting zone. It is defense in depth:
+normalization already refuses those derivations, and the declaration also
+suppresses an explicit source entry that names the shared-hosting key. This
+covers the LolRMM row `pdqinstallers.*.r2.cloudflarestorage.com`, which names
+one Cloudflare R2 bucket, and the LOTTunnels AWS SSM rows, which would otherwise
+widen to all of AWS.
 
 ## Snapshots and failures
 

@@ -6,10 +6,14 @@
     # declaration restores enforcement for its keys on the next Run.
     Enabled = $true
 
-    # Derived wildcard recovery turns a source pattern that names one tenant of a
-    # shared zone into a block on the whole zone. The LolRMM row
-    # 'pdqinstallers.*.r2.cloudflarestorage.com' recovers to
-    # '*.r2.cloudflarestorage.com', which would block every Cloudflare R2 bucket
-    # rather than the single bucket the source named. The wildcard is withheld.
-    ExceptionKey = @('domain:*.r2.cloudflarestorage.com')
+    # Derived wildcard recovery refuses known shared-hosting parents, and these
+    # keys are also withheld explicitly as defense in depth. The LolRMM row
+    # 'pdqinstallers.*.r2.cloudflarestorage.com' names one Cloudflare R2 bucket;
+    # widening it would block every bucket in the zone. The LOTTunnels AWS SSM
+    # rows ('ssm.*.amazonaws.com', 'ssmmessages.*.amazonaws.com', and
+    # 'ec2messages.*.amazonaws.com') would widen to all of AWS.
+    ExceptionKey = @(
+        'domain:*.r2.cloudflarestorage.com'
+        'domain:*.amazonaws.com'
+    )
 }

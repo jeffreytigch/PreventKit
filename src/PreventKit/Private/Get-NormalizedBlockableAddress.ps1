@@ -28,7 +28,10 @@ unrelated names that share the parent:
 
 - A pattern wildcard inside a label is recovered as a wildcard subdomain of the
   labels that follow the last wildcard-bearing label
-  ('agents*-cloud.example.com' -> '*.example.com').
+  ('agents*-cloud.example.com' -> '*.example.com'), unless the derived parent
+  is a known shared-hosting suffix. Widening to a shared-hosting zone would
+  block every tenant on that zone, not the one the source named, so the value
+  is left unchanged.
 
 Callers should surface recovered values for review.
 
@@ -92,7 +95,9 @@ function Get-NormalizedBlockableAddress {
 
     if ($lastWildcard -ge 0 -and ($lastWildcard + 1) -lt $labels.Count) {
         $tail = ($labels[($lastWildcard + 1)..($labels.Count - 1)] -join '.')
-        if ($tail.Contains('.') -and (Get-BlockableAddressType -Value $tail)) {
+        if ($tail.Contains('.') -and
+            (Get-BlockableAddressType -Value $tail) -and
+            -not (Test-SharedHostingSuffix -Domain $tail)) {
             return '*.' + $tail
         }
     }

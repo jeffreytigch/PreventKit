@@ -220,6 +220,22 @@ domain,name
         }
     }
 
+    It 'refuses to widen a shared-hosting row to the whole zone' {
+        InModuleScope PreventKit {
+            $content = @'
+domain,name
+"ssm.*.amazonaws.com","AWS SSM Session Manager"
+"*.*.sharedwithexpose.com","Shared with Expose"
+'@
+
+            $parsed = ConvertFrom-LotTunnelsCsv -Content $content -Scope 'lottunnels' -RecoverDerivedWildcards
+
+            @($parsed.BlockableAddresses | Where-Object { $_.Value -eq '*.amazonaws.com' }).Count | Should -Be 0
+            @($parsed.BlockableAddresses | Where-Object { $_.Value -eq '*.sharedwithexpose.com' }).Count | Should -Be 1
+            @($parsed.Unrepresentable | Where-Object { $_.Value -eq 'ssm.*.amazonaws.com' }).Count | Should -Be 1
+        }
+    }
+
     It 'registers the built-in adapter and recovers a leading-wildcard pattern' {
         InModuleScope PreventKit {
             $adapter = Get-CatalogueAdapter -Name 'LotTunnelsCsv'
