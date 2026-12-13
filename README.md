@@ -113,10 +113,12 @@ Built-in adapters:
 | Adapter | Source format |
 | --- | --- |
 | `LolRmmCsv` | [lolrmm.io](https://lolrmm.io) RMM domains CSV |
+| `LotTunnelsCsv` | [lottunnels.github.io](https://lottunnels.github.io) tunnel domains CSV |
 
 Notes:
 
 - A source that fails retrieval or validation is skipped in favour of its **last known good snapshot** when one exists; otherwise the Run still completes and records the failure.
+- A catalogue declaration can opt in to `Normalization.RecoverDerivedWildcards` and `Targets.Cni.AllowBroadening`. Derived recovery refuses shared-hosting suffixes so a single tenant is not widened into a whole cloud or PaaS zone. See [`docs/catalogues.md`](docs/catalogues.md).
 - Additional catalogues are registered with `Register-CatalogueAdapter`, which takes a scriptblock receiving `-Content` and `-Scope` and returning `Services` and `BlockableAddresses`.
 - To contribute a new catalogue, the source must present a natively ingestable format (CSV, JSON), and must come with a transformation script and tests. See [`docs/catalogues.md`](docs/catalogues.md).
 
@@ -197,7 +199,6 @@ New-PreventKitIntegrityBaseline -OutputPath ./preventkit-baseline.json
 See [`docs/supply-chain-security.md`](docs/supply-chain-security.md) for the threat model and secure-deployment checklist.
 
 ### TODO
-- [ ] Adding a catalogue for [LoT Tunnels](https://lottunnels.github.io/)
 - [ ] Adding the capability of blocking Chrome extensions and adding a catalogue for a list like [chrome-mal-ids](https://github.com/The-Privacy-Commons-Institute/chrome-mal-ids)
 - [ ] Add automation examples, like implementing this into an Azure Automation runbook
 
